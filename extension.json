@@ -1,0 +1,46 @@
+{
+  "name": "signstomp",
+  "version": "1.0.0",
+  "command_name": "signstomp",
+  "extension_author": "Kazuma Matsumoto",
+  "original_author": "Kazuma Matsumoto",
+  "repo_url": "https://github.com/y637F9QQ2x/signstomp",
+  "help": "Authenticode signature table modification for signed-binary manipulation",
+  "long_help": "Signing-level-guided module stomping for remote shellcode placement.\n\nUsage: signstomp <pid> <shellcode> [threshold] [tid]\n\nArguments:\n  pid        - Target process PID (int)\n  shellcode  - Raw x64 shellcode file (max 4 MB)\n  threshold  - Signing threshold (short, optional, default 8 = SE_SIGNING_LEVEL_MICROSOFT)\n  tid        - Target thread ID for APC hint (int, optional, 0 = report address only)\n\nThe signing threshold controls which modules are eligible for stomping. Lower values narrow the candidate pool to only the weakest-signed modules.\n\nRequires Windows 10 20H1+ or Windows 11. x64 only.",
+  "entrypoint": "go",
+  "depends_on": "coff-loader",
+  "init": "",
+  "files": [
+    {
+      "os": "windows",
+      "arch": "amd64",
+      "path": "signstomp.x64.o"
+    }
+  ],
+  "arguments": [
+    {
+      "name": "pid",
+      "desc": "Target process PID",
+      "type": "int",
+      "optional": false
+    },
+    {
+      "name": "shellcode",
+      "desc": "Raw x64 shellcode (max 4 MB)",
+      "type": "file",
+      "optional": false
+    },
+    {
+      "name": "threshold",
+      "desc": "Signing threshold (default 8 = SE_SIGNING_LEVEL_MICROSOFT)",
+      "type": "short",
+      "optional": true
+    },
+    {
+      "name": "tid",
+      "desc": "Target thread ID for APC hint (0 = report address only)",
+      "type": "int",
+      "optional": true
+    }
+  ]
+}
