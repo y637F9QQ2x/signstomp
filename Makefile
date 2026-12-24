@@ -4,8 +4,6 @@ NAME    := signstomp
 SRC     := signstomp.c
 COMMON  := include
 
-export PATH := C:/msys64/mingw64/bin:$(PATH)
-
 CC      := x86_64-w64-mingw32-gcc
 STRIP   := objcopy
 OBJDUMP := objdump
