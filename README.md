@@ -6,24 +6,23 @@ Signing-level-guided module stomping for remote shellcode placement.
 
 Chains three undocumented or under-documented behaviors into a surgical module-stomping primitive:
 
-1. **NtQueryVirtualMemory(MemoryImageInformation, class 6)** -- queries the kernel's
+1. **NtQueryVirtualMemory(MemoryImageInformation, class 6)**: queries the kernel's
    runtime Code Integrity signing level for each MEM_IMAGE region. The returned
    MEMORY_IMAGE_INFORMATION structure (undocumented, available since Win10 RS1) contains
    the SE_SIGNING_LEVEL value that ci.dll assigned during section creation. The signing
    level is encoded in bits [5:2] of the ImageFlags field. Most tooling queries only
    class 0 (MemoryBasicInformation) and never inspects this structure.
 
-2. **NtCompareSigningLevels(imageLevel, threshold)** -- undocumented ntdll export wrapping
+2. **NtCompareSigningLevels(imageLevel, threshold)**: undocumented ntdll export wrapping
    SeCompareSigningLevels in the kernel. Returns STATUS_SUCCESS when imageLevel >= threshold,
    negative NTSTATUS otherwise. Used to identify modules whose CI validation result confirms
    weak or absent signing (below SE_SIGNING_LEVEL_MICROSOFT by default). Falls back to
    direct numeric comparison on builds where the export is absent.
 
-3. **Signing-level-guided target selection** -- the combination of (1) and (2) provides
-   zero-false-positive surgical target selection: only modules whose kernel-assigned CI
-   level is below the operator-specified threshold are selected for stomping. This avoids
-   stomping Microsoft-signed modules that would trigger CI callbacks, cause integrity
-   violations, or destabilize the target process.
+3. **Signing-level-guided target selection**: the combination of (1) and (2) selects
+   only modules whose kernel-assigned CI level is below the operator-specified threshold.
+   This avoids stomping Microsoft-signed modules that would trigger CI callbacks, cause
+   integrity violations, or destabilize the target process.
 
 After target selection, the module stomping flow proceeds:
 
@@ -63,9 +62,9 @@ Arguments:
 
 Output:
 
-- `target: <addr> sz=<hex> sl=<level>` -- selected stomp target with its signing level
-- `mapped: <addr>` -- final remote shellcode address
-- `ok <addr> <size>` -- success confirmation
+- `target: <addr> sz=<hex> sl=<level>`: selected stomp target with its signing level
+- `mapped: <addr>`: final remote shellcode address
+- `ok <addr> <size>`: success confirmation
 
 The signing threshold controls which modules are eligible. Lower values narrow the
 candidate pool to only the weakest-signed modules. The default of 8 (Microsoft)
@@ -98,11 +97,10 @@ ImageSigningLevel bitfield layout used here was confirmed on 20H1+.
 | SetContextThread | No | No thread context manipulation |
 | QueueApcThread | No | APC not queued by the BOF (operator-triggered) |
 
-Net visible ETW-TI: MapViewRemote only. This is the lowest-priority event in standard
-EDR correlation rule sets.
+Net visible ETW-TI: MapViewRemote only.
 
 NtUnmapViewOfSection on the target module generates an unmap event observable in kernel
-telemetry, but this is indistinguishable from normal DLL unload patterns.
+telemetry. In Sysmon event logs the unmap resembles a normal DLL unload.
 
 ### Minifilter IRPs
 
@@ -140,16 +138,12 @@ and closed on exit.
 
 ### Sigma / detection mapping
 
-- **Remote section mapping at previously-occupied module base**: a MEM_MAPPED region
-  replacing a previously MEM_IMAGE region at the same base address is anomalous.
-  Custom detection logic could correlate NtUnmapViewOfSection + NtMapViewOfSection
-  targeting the same address in a remote process.
-- **Pagefile-backed section with PAGE_EXECUTE_READ**: while less suspicious than RWX,
-  pagefile-backed executable sections are uncommon in normal application behavior.
-- **PROCESS_VM_WRITE handle to remote process**: ObRegisterCallbacks-based detections
-  flag this access mask. Hold time is short but the open event is logged.
-- **No known Sigma rule** directly maps to signing-level-guided target selection as a
-  technique. The MemoryImageInformation query itself generates no telemetry events.
+| Detection surface | Indicator | Notes |
+|-------------------|-----------|-------|
+| Remote section mapping at previously-occupied module base | MEM_MAPPED region replacing a MEM_IMAGE region at the same base address | Custom detection logic could correlate NtUnmapViewOfSection + NtMapViewOfSection targeting the same address in a remote process |
+| Pagefile-backed section with PAGE_EXECUTE_READ | Pagefile-backed executable section | Less suspicious than RWX, but uncommon in normal application behavior |
+| PROCESS_VM_WRITE handle to remote process | ObRegisterCallbacks access mask | Hold time is short but the open event is logged |
+| Signing-level-guided target selection | None | No known Sigma rule maps to this technique. The MemoryImageInformation query generates no telemetry events |
 
 ## OPSEC notes
 
